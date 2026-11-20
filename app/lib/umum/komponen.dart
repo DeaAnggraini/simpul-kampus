@@ -1,0 +1,185 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Kartu satu baris: judul, keterangan kecil, elemen kanan opsional.
+class KartuBaris extends StatelessWidget {
+  const KartuBaris({
+    super.key,
+    required this.judul,
+    this.sub,
+    this.trailing,
+    this.onTap,
+  });
+  final String judul;
+  final String? sub;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          title: Text(judul),
+          subtitle: sub == null ? null : Text(sub!),
+          trailing: trailing,
+          onTap: onTap,
+        ),
+      );
+}
+
+/// Lencana nilai huruf. Warna dari tema, jadi aman di mode gelap.
+class LencanaNilai extends StatelessWidget {
+  const LencanaNilai(this.grade, {super.key});
+  final String grade;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = Theme.of(context).colorScheme;
+    final g = grade.trim().toUpperCase();
+    final awal = g.isEmpty ? '' : g[0];
+    final (bg, fg) = switch (awal) {
+      'A' => (w.primaryContainer, w.onPrimaryContainer),
+      'B' => (w.secondaryContainer, w.onSecondaryContainer),
+      'C' => (w.tertiaryContainer, w.onTertiaryContainer),
+      'D' || 'E' => (w.errorContainer, w.onErrorContainer),
+      _ => (w.surface, w.onSurfaceVariant),
+    };
+    return Container(
+      constraints: const BoxConstraints(minWidth: 40),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Text(g.isEmpty ? '-' : g,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: fg, fontWeight: FontWeight.bold)),
+    );
+  }
+}
+
+/// Deretan angka besar: IPK, SKS, semester.
+class RingkasanAngka extends StatelessWidget {
+  const RingkasanAngka({super.key, required this.item});
+  final List<(String nilai, String label)> item;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Card(
+      color: t.colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
+        child: Row(
+          children: [
+            for (final (nilai, label) in item)
+              Expanded(
+                child: Column(
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(nilai,
+                          style: t.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: t.colorScheme.onPrimaryContainer)),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(label,
+                        style: t.textTheme.labelMedium?.copyWith(
+                            color: t.colorScheme.onPrimaryContainer)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pita peringatan (bentrok jadwal, dsb.).
+class PitaPeringatan extends StatelessWidget {
+  const PitaPeringatan(this.pesan, {super.key});
+  final String pesan;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: w.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, color: w.onErrorContainer),
+          const SizedBox(width: 12),
+          Expanded(
+              child: Text(pesan, style: TextStyle(color: w.onErrorContainer))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aksi cepat: ikon bulat + label. Pakai 4 buah dalam satu Row.
+class AksiCepat extends StatelessWidget {
+  const AksiCepat(
+      {super.key, required this.ikon, required this.label, required this.onTap});
+  final IconData ikon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: w.secondaryContainer,
+              child: Icon(ikon, color: w.onSecondaryContainer),
+            ),
+            const SizedBox(height: 6),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Batang sederhana untuk riwayat IP (tanpa paket tambahan).
+class BatangIp extends StatelessWidget {
+  const BatangIp({super.key, required this.label, required this.nilai});
+  final String label;
+  final double nilai;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            SizedBox(width: 96, child: Text(label)),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                    value: (nilai / 4).clamp(0, 1).toDouble(), minHeight: 12),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(nilai.toStringAsFixed(2),
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+      );
+}

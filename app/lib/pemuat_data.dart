@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'api_client.dart';
+import 'umum/status.dart';
+
 class PemuatData<T> extends StatefulWidget {
   const PemuatData({super.key, required this.ambil, required this.builder});
   final Future<T> Function() ambil;
@@ -9,53 +12,54 @@ class PemuatData<T> extends StatefulWidget {
 }
 
 class _PemuatDataState<T> extends State<PemuatData<T>> {
-  late Future<T> _future; // dibuat di initState, bukan di build()
+  T? _data;
+  bool _punyaData = false;
+  bool _memuat = true;
+  String? _galat;
 
   @override
   void initState() {
     super.initState();
-    _future = widget.ambil();
+    _muat();
   }
 
-  void _muatUlang() {
+  Future<void> _muat() async {
+    try {
+      final d = await widget.ambil();
+      if (!mounted) return;
+      setState(() {
+        _data = d;
+        _punyaData = true;
+        _galat = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      // Bila muat ulang gagal tetapi data lama ada, data lama tetap tampil
+      if (!_punyaData) {
+        setState(() => _galat = e is ApiGagal ? e.pesan : 'Terjadi kesalahan.');
+      }
+    } finally {
+      if (mounted) setState(() => _memuat = false);
+    }
+  }
+
+  void _ulang() {
     setState(() {
-      _future = widget.ambil();
+      _memuat = true;
+      _galat = null;
     });
+    _muat();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<T>(
-      future: _future,
-      builder: (context, snap) {
-        if (snap.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.cloud_off, size: 48),
-                  const SizedBox(height: 12),
-                  Text('${snap.error}', textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _muatUlang,
-                    child: const Text('Coba lagi'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-        if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return RefreshIndicator(
-          onRefresh: () async => _muatUlang(),
-          child: widget.builder(context, snap.data as T),
-        );
-      },
-    );
+    if (_punyaData) {
+      return RefreshIndicator(
+        onRefresh: _muat,
+        child: widget.builder(context, _data as T),
+      );
+    }
+    if (_memuat) return const StatusMemuat();
+    return StatusGalat(pesan: _galat ?? 'Data tidak tersedia.', onCoba: _ulang);
   }
 }

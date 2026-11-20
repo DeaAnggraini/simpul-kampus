@@ -1,9 +1,9 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'api_client.dart';
 import 'auth_service.dart';
 import 'router.dart';
+import 'tema/tema.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,17 +19,15 @@ class SimpulApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const benih = Color(0xFF00796B);
     return MaterialApp.router(
       title: 'Simpul Kampus',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: benih)),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: benih,
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: buatTema(Brightness.light),
+      darkTheme: buatTema(Brightness.dark),
+      themeMode: ThemeMode.system,
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: router,
     );
   }

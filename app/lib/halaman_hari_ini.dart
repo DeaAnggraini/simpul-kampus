@@ -6,18 +6,27 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
+import 'berita.dart';
 import 'hari_ini.dart';
 import 'kelas.dart' show formatWaktu;
+import 'umum/komponen.dart';
+import 'umum/status.dart';
 
 class HalamanHariIni extends StatefulWidget {
-  const HalamanHariIni({super.key, required this.repo});
+  const HalamanHariIni({
+    super.key,
+    required this.repo,
+    required this.beritaRepo,
+  });
   final HariIniRepository repo;
+  final BeritaRepository beritaRepo;
   @override
   State<HalamanHariIni> createState() => _HalamanHariIniState();
 }
 
 class _HalamanHariIniState extends State<HalamanHariIni> {
   HariIni? _data;
+  DaftarBerita? _berita;
   String? _galat;
   bool _memuat = true;
   bool _sibuk = false; // cegah permintaan bertumpuk
@@ -27,6 +36,7 @@ class _HalamanHariIniState extends State<HalamanHariIni> {
   void initState() {
     super.initState();
     _muat();
+    _muatBerita();
     // Polling ringan: kabar baru tampil tanpa menarik layar
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => _muat());
   }
@@ -56,56 +66,160 @@ class _HalamanHariIniState extends State<HalamanHariIni> {
     }
   }
 
+  /// Berita bersifat pelengkap: bila gagal, bagiannya disembunyikan saja.
+  Future<void> _muatBerita() async {
+    try {
+      final b = await widget.beritaRepo.daftar(cari: '', kategori: null);
+      if (mounted) setState(() => _berita = b);
+    } on ApiGagal {
+      // diabaikan
+    }
+  }
+
+  Future<void> _segarkan() async {
+    await Future.wait([_muat(), _muatBerita()]);
+  }
+
   Future<void> _bukaNotifikasi() async {
     await context.push('/notifikasi');
     _muat(); // segarkan lencana setelah kembali
   }
 
-  Widget _judul(String teks) => Padding(
+  Widget _judul(String teks, {Widget? aksi}) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-    child: Text(teks, style: Theme.of(context).textTheme.titleMedium),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(teks, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        ?aksi,
+      ],
+    ),
   );
 
   Widget _kosong(String teks) => Card(child: ListTile(title: Text(teks)));
 
-  Widget _statistik(String label, String nilai) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label),
-          Text(nilai, style: Theme.of(context).textTheme.headlineMedium),
-        ],
+  Widget _aksiCepat() => Row(
+    children: [
+      Expanded(
+        child: AksiCepat(
+          ikon: Icons.edit_note,
+          label: 'KRS',
+          onTap: () => context.go('/akademik/krs'),
+        ),
       ),
-    ),
+      Expanded(
+        child: AksiCepat(
+          ikon: Icons.grading,
+          label: 'KHS',
+          onTap: () => context.go('/akademik/khs'),
+        ),
+      ),
+      Expanded(
+        child: AksiCepat(
+          ikon: Icons.qr_code_2,
+          label: 'Kartu',
+          onTap: () => context.go('/layanan/kartu'),
+        ),
+      ),
+      Expanded(
+        child: AksiCepat(
+          ikon: Icons.local_library_outlined,
+          label: 'Pustaka',
+          onTap: () => context.go('/layanan/perpustakaan'),
+        ),
+      ),
+    ],
   );
+
+  /// Carousel horizontal berita terbaru (maksimal 5).
+  Widget _carouselBerita(DaftarBerita b) {
+    final t = Theme.of(context);
+    final daftar = b.data.take(5).toList();
+    return SizedBox(
+      height: 168,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: daftar.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
+        itemBuilder: (context, i) {
+          final n = daftar[i];
+          return SizedBox(
+            width: 260,
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => context.go('/layanan/berita/${n.id}'),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${n.kategori} · ${formatWaktu(n.dibuat)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.textTheme.labelMedium?.copyWith(
+                          color: t.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        n.judul,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Expanded(
+                        child: Text(
+                          n.ringkas,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.textTheme.bodySmall?.copyWith(
+                            color: t.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   Widget _isi(HariIni d) {
     final skema = Theme.of(context).colorScheme;
     final r = d.ringkasan;
     final adaKabar = r.pengumuman + r.tugas > 0;
+    final berita = _berita;
     return RefreshIndicator(
-      onRefresh: _muat,
+      onRefresh: _segarkan,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
           Text(
             'Halo, ${d.nama}',
-            style: Theme.of(context).textTheme.headlineSmall,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _statistik('IPK', d.ipk.toStringAsFixed(2))),
-              const SizedBox(width: 12),
-              Expanded(child: _statistik('SKS bernilai', '${d.sks}')),
+          const SizedBox(height: 16),
+          RingkasanAngka(
+            item: [
+              (d.ipk.toStringAsFixed(2), 'IPK'),
+              ('${d.sks}', 'SKS bernilai'),
             ],
           ),
           const SizedBox(height: 12),
+          _aksiCepat(),
+          const SizedBox(height: 12),
           Card(
-            color: skema.primaryContainer,
             child: ListTile(
               leading: const Icon(Icons.today),
               title: const Text('Ringkasan 24 jam terakhir'),
@@ -190,11 +304,32 @@ class _HalamanHariIniState extends State<HalamanHariIni> {
                 ),
               ),
           ],
+          if (berita != null && berita.data.isNotEmpty) ...[
+            _judul(
+              'Berita terbaru',
+              aksi: TextButton(
+                onPressed: () => context.go('/layanan/berita'),
+                child: const Text('Lihat semua'),
+              ),
+            ),
+            _carouselBerita(berita),
+          ],
           _judul('Informasi kampus'),
           if (d.info.isEmpty) _kosong('Belum ada informasi.'),
           for (final i in d.info)
             Card(
-              child: ListTile(title: Text(i.judul), subtitle: Text(i.isi)),
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                key: ValueKey('info-${i.dibuat}-${i.judul}'),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                leading: const Icon(Icons.campaign_outlined),
+                title: Text(i.judul, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(formatWaktu(i.dibuat)),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [Text(i.isi)],
+              ),
             ),
         ],
       ),
@@ -204,27 +339,13 @@ class _HalamanHariIniState extends State<HalamanHariIni> {
   Widget _badan() {
     final d = _data;
     if (d != null) return _isi(d);
-    if (_memuat) return const Center(child: CircularProgressIndicator());
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off, size: 48),
-            const SizedBox(height: 12),
-            Text(_galat ?? 'Data tidak tersedia.', textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () {
-                setState(() => _memuat = true);
-                _muat();
-              },
-              child: const Text('Coba lagi'),
-            ),
-          ],
-        ),
-      ),
+    if (_memuat) return const StatusMemuat();
+    return StatusGalat(
+      pesan: _galat ?? 'Data tidak tersedia.',
+      onCoba: () {
+        setState(() => _memuat = true);
+        _muat();
+      },
     );
   }
 
@@ -233,7 +354,7 @@ class _HalamanHariIniState extends State<HalamanHariIni> {
     final belum = _data?.ringkasan.belumDibaca ?? 0;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Hari Ini'),
+        title: const Text('Beranda'),
         actions: [
           IconButton(
             tooltip: 'Notifikasi',

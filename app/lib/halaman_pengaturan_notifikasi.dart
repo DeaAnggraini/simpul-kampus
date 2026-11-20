@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'notifikasi.dart';
+import 'umum/status.dart';
 
 class HalamanPengaturanNotifikasi extends StatefulWidget {
   const HalamanPengaturanNotifikasi({super.key, required this.repo});
@@ -51,45 +52,69 @@ class _HalamanPengaturanNotifikasiState
     } on ApiGagal catch (e) {
       if (!mounted) return;
       setState(() => _daftar = lama); // kembalikan bila gagal
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.pesan)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.pesan)));
     }
+  }
+
+  Widget _badan() {
+    final daftar = _daftar;
+    if (daftar == null) {
+      if (_memuat) return const StatusMemuat();
+      return StatusGalat(
+        pesan: _galat ?? 'Data tidak tersedia.',
+        onCoba: () {
+          setState(() => _memuat = true);
+          _muat();
+        },
+      );
+    }
+    if (daftar.isEmpty) {
+      return const StatusKosong(
+        ikon: Icons.groups_outlined,
+        judul: 'Belum ada kelas',
+        saran: 'Isi KRS lebih dulu agar kelas muncul di sini.',
+      );
+    }
+    final t = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+          child: Text(
+            'Matikan kelas yang kabarnya tidak ingin Anda terima.',
+            style: t.textTheme.bodyMedium?.copyWith(
+              color: t.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        Card(
+          child: Column(
+            children: [
+              for (var i = 0; i < daftar.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                SwitchListTile(
+                  title: Text(daftar[i].nama),
+                  subtitle: Text('Kelas ${daftar[i].kelas}'),
+                  value: daftar[i].aktif,
+                  onChanged: (v) => _ubah(daftar[i], v),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final daftar = _daftar;
     return Scaffold(
       appBar: AppBar(title: const Text('Notifikasi per kelas')),
-      body: daftar == null
-          ? Center(
-              child: _memuat
-                  ? const CircularProgressIndicator()
-                  : Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        _galat ?? 'Data tidak tersedia.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-            )
-          : ListView(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Matikan kelas yang kabarnya tidak ingin Anda terima.',
-                  ),
-                ),
-                for (final p in daftar)
-                  SwitchListTile(
-                    title: Text(p.nama),
-                    subtitle: Text('Kelas ${p.kelas}'),
-                    value: p.aktif,
-                    onChanged: (v) => _ubah(p, v),
-                  ),
-              ],
-            ),
+      body: _badan(),
     );
   }
 }

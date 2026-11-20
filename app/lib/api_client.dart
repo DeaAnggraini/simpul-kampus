@@ -40,8 +40,9 @@ class ApiClient {
           .timeout(const Duration(seconds: 10));
       res = await http.Response.fromStream(stream);
     } on Exception {
+      // Pesan lama (pengembang): 'Server tidak dapat dihubungi. Periksa XAMPP dan alamat API.'
       throw ApiGagal(
-        'Server tidak dapat dihubungi. Periksa XAMPP dan alamat API.',
+        'Server tidak dapat dihubungi. Periksa koneksi internet Anda lalu coba lagi.',
       );
     }
 
@@ -51,8 +52,9 @@ class ApiClient {
           ? {}
           : jsonDecode(res.body) as Map<String, dynamic>;
     } on FormatException {
+      // Pesan lama (pengembang): 'Jawaban server bukan JSON. Periksa kode PHP.'
       throw ApiGagal(
-        'Jawaban server bukan JSON. Periksa kode PHP.',
+        'Terjadi gangguan pada server. Coba lagi beberapa saat.',
         status: res.statusCode,
       );
     }

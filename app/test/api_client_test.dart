@@ -82,7 +82,7 @@ void main() {
           isA<ApiGagal>().having(
             (e) => e.pesan,
             'pesan',
-            contains('bukan JSON'),
+            contains('gangguan pada server')
           ),
         ),
       );

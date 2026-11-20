@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'kelas.dart';
+import 'umum/komponen.dart';
 
 /// Lembar bawah berisi satu kolom teks. Mengembalikan teks, atau null bila ditutup.
 Future<String?> tampilkanFormTeks(
@@ -60,7 +61,7 @@ class _FormTeksState extends State<_FormTeks> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         16,
         0,
@@ -72,17 +73,19 @@ class _FormTeksState extends State<_FormTeks> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(widget.judul, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(
             controller: _teks,
             autofocus: true,
             minLines: 3,
             maxLines: 5,
             maxLength: widget.maksimal,
+            onChanged: (_) {
+              if (_galat != null) setState(() => _galat = null);
+            },
             decoration: InputDecoration(
               labelText: widget.label,
               errorText: _galat,
-              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),
@@ -137,15 +140,10 @@ class _FormTugasState extends State<_FormTugas> {
       initialTime: const TimeOfDay(hour: 23, minute: 59),
     );
     if (jam == null || !mounted) return;
-    setState(
-      () => _tenggat = DateTime(
-        tgl.year,
-        tgl.month,
-        tgl.day,
-        jam.hour,
-        jam.minute,
-      ),
-    );
+    setState(() {
+      _galat = null;
+      _tenggat = DateTime(tgl.year, tgl.month, tgl.day, jam.hour, jam.minute);
+    });
   }
 
   void _kirim() {
@@ -181,14 +179,12 @@ class _FormTugasState extends State<_FormTugas> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Tugas baru', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(
             controller: _judul,
             maxLength: 150,
-            decoration: const InputDecoration(
-              labelText: 'Judul',
-              border: OutlineInputBorder(),
-            ),
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Judul'),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -198,11 +194,13 @@ class _FormTugasState extends State<_FormTugas> {
             maxLength: 2000,
             decoration: const InputDecoration(
               labelText: 'Deskripsi (opsional)',
-              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
             onPressed: _pilihTenggat,
             icon: const Icon(Icons.event),
             label: Text(
@@ -211,15 +209,11 @@ class _FormTugasState extends State<_FormTugas> {
                   : 'Tenggat ${formatWaktu(keFormatServer(t))}',
             ),
           ),
-          if (_galat != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _galat!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          const SizedBox(height: 12),
+          if (_galat != null) ...[
+            const SizedBox(height: 12),
+            PitaPeringatan(_galat!),
+          ],
+          const SizedBox(height: 16),
           FilledButton(onPressed: _kirim, child: const Text('Buat tugas')),
         ],
       ),

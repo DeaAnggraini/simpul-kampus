@@ -10,7 +10,7 @@ class HalamanKartu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final teks = Theme.of(context).textTheme;
+    final t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Kartu Anggota')),
       body: PemuatData<ProfilLengkap>(
@@ -24,32 +24,54 @@ class HalamanKartu extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    Text('Perpustakaan Simpul Kampus', style: teks.titleMedium),
-                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.local_library,
+                            color: t.colorScheme.primary),
+                        const SizedBox(width: 8),
+                        Text('Perpustakaan Simpul Kampus',
+                            style: t.textTheme.titleMedium),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
                     // Latar putih agar tetap terbaca di mode gelap
                     Container(
-                      color: Colors.white,
-                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      padding: const EdgeInsets.all(16),
                       child: QrImageView(
                         data: 'SIMPUL-PUSTAKA:${p.nim}',
                         size: 220,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                     Text(
                       p.nama,
-                      style: teks.titleLarge,
+                      style: t.textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
                       textAlign: TextAlign.center,
                     ),
-                    Text('${p.nim} · ${p.prodi}', textAlign: TextAlign.center),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${p.nim} · ${p.prodi}',
+                      textAlign: TextAlign.center,
+                      style: t.textTheme.bodyMedium?.copyWith(
+                          color: t.colorScheme.onSurfaceVariant),
+                    ),
                   ],
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.all(12),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
                 'Tunjukkan kode ini kepada petugas saat meminjam atau masuk perpustakaan.',
+                textAlign: TextAlign.center,
+                style: t.textTheme.bodyMedium
+                    ?.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
             ),
           ],

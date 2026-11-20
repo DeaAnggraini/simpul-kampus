@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api_client.dart';
 import 'form_kelas.dart';
 import 'kelas.dart';
+import 'umum/status.dart';
 
 class HalamanDetailKelas extends StatefulWidget {
   const HalamanDetailKelas({
@@ -131,58 +132,87 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
     }
   }
 
-  Widget _header(DetailKelas d) => Padding(
-    padding: const EdgeInsets.all(16),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _header(DetailKelas d) {
+    final t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Card(
+        color: t.colorScheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
             children: [
-              Text(
-                '${d.kode} · Kelas ${d.kelas}',
-                style: Theme.of(context).textTheme.titleSmall,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${d.kode} · Kelas ${d.kelas}',
+                      style: t.textTheme.titleSmall?.copyWith(
+                          color: t.colorScheme.onPrimaryContainer),
+                    ),
+                    const SizedBox(height: 4),
+                    Text('${d.jadwal} · ${d.ruang}',
+                        style: TextStyle(
+                            color: t.colorScheme.onPrimaryContainer)),
+                    Text(d.dosen,
+                        style: TextStyle(
+                            color: t.colorScheme.onPrimaryContainer)),
+                  ],
+                ),
               ),
-              Text('${d.jadwal} · ${d.ruang}'),
-              Text(d.dosen),
+              if (d.tautanRapat != null) ...[
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48)),
+                  onPressed: () => _gabung(d.tautanRapat!),
+                  icon: const Icon(Icons.videocam),
+                  label: const Text('Rapat'),
+                ),
+              ],
             ],
           ),
         ),
-        if (d.tautanRapat != null)
-          FilledButton.icon(
-            onPressed: () => _gabung(d.tautanRapat!),
-            icon: const Icon(Icons.videocam),
-            label: const Text('Rapat'),
-          ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
-  Widget _kosong(String pesan) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    children: [Padding(padding: const EdgeInsets.all(24), child: Text(pesan))],
-  );
+  Widget _kosong(IconData ikon, String judul) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          SizedBox(height: 320, child: StatusKosong(ikon: ikon, judul: judul)),
+        ],
+      );
+
+  // Ruang bawah agar tombol tambah tidak menutup item terakhir
+  EdgeInsets _pad(bool bolehTulis) =>
+      EdgeInsets.fromLTRB(16, 8, 16, bolehTulis ? 88 : 16);
 
   Widget _tabPengumuman(DetailKelas d) => RefreshIndicator(
-    onRefresh: _muat,
-    child: d.pengumuman.isEmpty
-        ? _kosong('Belum ada pengumuman.')
-        : ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(12),
-            children: [
-              for (final p in d.pengumuman)
-                Card(
-                  child: ListTile(
-                    title: Text(p.isi),
-                    subtitle: Text('${p.penulis} · ${formatWaktu(p.dibuat)}'),
-                  ),
-                ),
-            ],
-          ),
-  );
+        onRefresh: _muat,
+        child: d.pengumuman.isEmpty
+            ? _kosong(Icons.campaign_outlined, 'Belum ada pengumuman')
+            : ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: _pad(d.bolehTulis),
+                children: [
+                  for (final p in d.pengumuman) ...[
+                    Card(
+                      child: ListTile(
+                        title: Text(p.isi),
+                        subtitle:
+                            Text('${p.penulis} · ${formatWaktu(p.dibuat)}'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ],
+              ),
+      );
 
   Widget _lencana(Tugas t, bool dosen) {
+    final w = Theme.of(context).colorScheme;
     if (dosen) return Text('${t.jumlahTerkirim} terkumpul');
     if (t.terkirim) {
       return const Chip(
@@ -192,92 +222,77 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
     }
     if (t.lewat) {
       return Chip(
-        label: Text(
-          'Terlambat',
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+        backgroundColor: w.errorContainer,
+        label: Text('Terlambat', style: TextStyle(color: w.onErrorContainer)),
       );
     }
     return const Chip(label: Text('Belum'));
   }
 
   Widget _tabTugas(DetailKelas d) => RefreshIndicator(
-    onRefresh: _muat,
-    child: d.tugas.isEmpty
-        ? _kosong('Belum ada tugas.')
-        : ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(12),
-            children: [
-              for (final t in d.tugas)
-                Card(
-                  child: ListTile(
-                    isThreeLine: (t.deskripsi ?? '').isNotEmpty,
-                    title: Text(t.judul),
-                    subtitle: Text(
-                      'Tenggat ${formatWaktu(t.tenggat)}'
-                      '${(t.deskripsi ?? '').isEmpty ? '' : '\n${t.deskripsi}'}',
+        onRefresh: _muat,
+        child: d.tugas.isEmpty
+            ? _kosong(Icons.assignment_outlined, 'Belum ada tugas')
+            : ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: _pad(d.bolehTulis),
+                children: [
+                  for (final t in d.tugas) ...[
+                    Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        isThreeLine: (t.deskripsi ?? '').isNotEmpty,
+                        title: Text(t.judul),
+                        subtitle: Text(
+                          'Tenggat ${formatWaktu(t.tenggat)}'
+                          '${(t.deskripsi ?? '').isEmpty ? '' : '\n${t.deskripsi}'}',
+                        ),
+                        trailing: _lencana(t, d.bolehTulis),
+                        onTap: d.bolehTulis ? null : () => _kumpul(t),
+                      ),
                     ),
-                    trailing: _lencana(t, d.bolehTulis),
-                    onTap: d.bolehTulis ? null : () => _kumpul(t),
-                  ),
-                ),
-            ],
-          ),
-  );
+                    const SizedBox(height: 8),
+                  ],
+                ],
+              ),
+      );
 
   Widget _tabAnggota(DetailKelas d) => RefreshIndicator(
-    onRefresh: _muat,
-    child: d.anggota.isEmpty
-        ? _kosong('Belum ada anggota.')
-        : ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              for (final a in d.anggota)
-                ListTile(
-                  leading: CircleAvatar(
-                    child: Text(a.nama.isEmpty ? '?' : a.nama[0]),
-                  ),
-                  title: Text(a.nama),
-                  subtitle: a.nim == null ? null : Text(a.nim!),
-                ),
-            ],
-          ),
-  );
+        onRefresh: _muat,
+        child: d.anggota.isEmpty
+            ? _kosong(Icons.people_outline, 'Belum ada anggota')
+            : ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: [
+                  for (final a in d.anggota)
+                    ListTile(
+                      leading: CircleAvatar(
+                        child: Text(a.nama.isEmpty ? '?' : a.nama[0]),
+                      ),
+                      title: Text(a.nama),
+                      subtitle: a.nim == null ? null : Text(a.nim!),
+                    ),
+                ],
+              ),
+      );
 
   Widget _isi() {
     final d = _data;
     if (d == null) {
-      if (_memuat) return const Center(child: CircularProgressIndicator());
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, size: 48),
-              const SizedBox(height: 12),
-              Text(
-                _galat ?? 'Data tidak tersedia.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () {
-                  setState(() => _memuat = true);
-                  _muat();
-                },
-                child: const Text('Coba lagi'),
-              ),
-            ],
-          ),
-        ),
+      if (_memuat) return const StatusMemuat();
+      return StatusGalat(
+        pesan: _galat ?? 'Data tidak tersedia.',
+        onCoba: () {
+          setState(() => _memuat = true);
+          _muat();
+        },
       );
     }
     return Column(
       children: [
         _header(d),
-        const Divider(height: 1),
         Expanded(
           child: TabBarView(
             controller: _tab,

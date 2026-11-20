@@ -5,6 +5,7 @@ import 'api_client.dart';
 import 'berita.dart';
 import 'form_berita.dart';
 import 'kelas.dart' show formatWaktu;
+import 'umum/status.dart';
 
 class HalamanBerita extends StatefulWidget {
   const HalamanBerita({super.key, required this.repo});
@@ -83,53 +84,44 @@ class _HalamanBeritaState extends State<HalamanBerita> {
 
   Widget _isi() {
     final d = _data;
+    final t = Theme.of(context);
     if (d == null) {
-      if (_memuat) return const Center(child: CircularProgressIndicator());
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, size: 48),
-              const SizedBox(height: 12),
-              Text(
-                _galat ?? 'Data tidak tersedia.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () {
-                  setState(() => _memuat = true);
-                  _muat();
-                },
-                child: const Text('Coba lagi'),
-              ),
-            ],
-          ),
-        ),
+      if (_memuat) return const StatusMemuat();
+      return StatusGalat(
+        pesan: _galat ?? 'Data tidak tersedia.',
+        onCoba: () {
+          setState(() => _memuat = true);
+          _muat();
+        },
       );
     }
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: TextField(
             controller: _cari,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _muat(),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Cari berita',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'Hapus pencarian',
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  _cari.clear();
+                  _muat();
+                },
+              ),
             ),
           ),
         ),
         SizedBox(
-          height: 52,
+          height: 56,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: [
               _chip('Semua', null),
               for (final k in kategoriBerita) _chip(k, k),
@@ -143,30 +135,63 @@ class _HalamanBeritaState extends State<HalamanBerita> {
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: const [
-                      Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text('Berita tidak ditemukan.'),
+                      SizedBox(
+                        height: 320,
+                        child: StatusKosong(
+                          ikon: Icons.newspaper_outlined,
+                          judul: 'Berita tidak ditemukan',
+                          saran: 'Coba kata kunci atau kategori lain.',
+                        ),
                       ),
                     ],
                   )
                 : ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.all(12),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      8,
+                      16,
+                      d.bisaMenulis ? 88 : 16,
+                    ),
                     children: [
-                      for (final n in d.data)
+                      for (final n in d.data) ...[
                         Card(
-                          child: ListTile(
-                            isThreeLine: true,
-                            title: Text(n.judul),
-                            subtitle: Text(
-                              '${n.kategori} · ${formatWaktu(n.dibuat)}\n${n.ringkas}',
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
                             onTap: () =>
                                 context.push('/layanan/berita/${n.id}'),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${n.kategori} · ${formatWaktu(n.dibuat)}',
+                                    style: t.textTheme.labelMedium?.copyWith(
+                                      color: t.colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    n.judul,
+                                    style: t.textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    n.ringkas,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: t.textTheme.bodyMedium?.copyWith(
+                                      color: t.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 8),
+                      ],
                     ],
                   ),
           ),

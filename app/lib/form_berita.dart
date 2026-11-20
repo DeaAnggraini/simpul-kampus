@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'berita.dart';
+import 'umum/komponen.dart';
 
 typedef DataBerita = ({String judul, String kategori, String isi});
 
@@ -56,22 +57,17 @@ class _FormBeritaState extends State<_FormBerita> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Berita baru', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           TextField(
             controller: _judul,
             maxLength: 150,
-            decoration: const InputDecoration(
-              labelText: 'Judul',
-              border: OutlineInputBorder(),
-            ),
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(labelText: 'Judul'),
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             initialValue: _kategori,
-            decoration: const InputDecoration(
-              labelText: 'Kategori',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'Kategori'),
             items: [
               for (final k in kategoriBerita)
                 DropdownMenuItem(value: k, child: Text(k)),
@@ -84,20 +80,13 @@ class _FormBeritaState extends State<_FormBerita> {
             minLines: 4,
             maxLines: 8,
             maxLength: 5000,
-            decoration: const InputDecoration(
-              labelText: 'Isi berita',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'Isi berita'),
           ),
-          if (_galat != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _galat!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          const SizedBox(height: 12),
+          if (_galat != null) ...[
+            const SizedBox(height: 8),
+            PitaPeringatan(_galat!),
+          ],
+          const SizedBox(height: 16),
           FilledButton(onPressed: _kirim, child: const Text('Terbitkan')),
         ],
       ),

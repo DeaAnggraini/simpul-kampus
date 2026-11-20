@@ -5,7 +5,6 @@ import 'akademik.dart';
 import 'api_client.dart';
 import 'auth_service.dart';
 import 'berita.dart';
-import 'halaman_akademik.dart';
 import 'halaman_akun.dart';
 import 'halaman_berita.dart';
 import 'halaman_detail_berita.dart';
@@ -33,6 +32,7 @@ import 'keuangan.dart';
 import 'krs.dart';
 import 'notifikasi.dart';
 import 'perpustakaan.dart';
+import 'fitur/akademik/akademik_hub.dart';
 
 GoRouter buatRouter(ApiClient api, AuthService auth) {
   final akademikRepo = AkademikRepository(api);
@@ -85,8 +85,8 @@ GoRouter buatRouter(ApiClient api, AuthService auth) {
                 builder: (c, s) => _untuk(
                   auth,
                   {'mahasiswa'},
-                  'Hari Ini',
-                  () => HalamanHariIni(repo: hariIniRepo),
+                  'Beranda',
+                  () => HalamanHariIni(repo: hariIniRepo, beritaRepo: beritaRepo),
                 ),
               ),
             ],
@@ -99,7 +99,7 @@ GoRouter buatRouter(ApiClient api, AuthService auth) {
                   auth,
                   {'mahasiswa'},
                   'Akademik',
-                  () => const HalamanAkademik(),
+                  () => const AkademikHub(),
                 ),
                 routes: [
                   GoRoute(

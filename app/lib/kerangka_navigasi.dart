@@ -47,6 +47,7 @@ class KerangkaNavigasi extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: shell.currentIndex,
         onDestinationSelected: _pilih,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: [
           for (final t in _tujuan)
             NavigationDestination(

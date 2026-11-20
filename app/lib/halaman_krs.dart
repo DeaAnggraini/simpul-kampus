@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'krs.dart';
+import 'umum/status.dart';
 
 class HalamanKrs extends StatefulWidget {
   const HalamanKrs({super.key, required this.repo});
@@ -57,7 +58,6 @@ class _HalamanKrsState extends State<HalamanKrs> {
     if (_dipilih.contains(k.kelasId)) return null;
     if (k.sudahLulus) return 'Sudah lulus';
     if (k.penuh) return 'Kelas penuh';
-    // Kelas lain dari mata kuliah yang sama akan digantikan, jadi tidak dihitung
     final lain = [
       for (final x in _terpilih)
         if (x.mkId != k.mkId) x,
@@ -74,7 +74,6 @@ class _HalamanKrsState extends State<HalamanKrs> {
   void _ubah(KelasTawaran k, bool? pilih) {
     setState(() {
       if (pilih == true) {
-        // Satu mata kuliah hanya satu kelas
         _dipilih.removeWhere(
           (id) => (_data?.kelas ?? const <KelasTawaran>[]).any(
             (x) => x.kelasId == id && x.mkId == k.mkId,
@@ -97,17 +96,28 @@ class _HalamanKrsState extends State<HalamanKrs> {
       await _muat();
     } on ApiGagal catch (e) {
       if (!mounted) return;
-      await showDialog<void>(
+      await showModalBottomSheet<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('KRS belum tersimpan'),
-          content: SingleChildScrollView(child: Text(e.pesan)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Tutup'),
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('KRS belum tersimpan',
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 12),
+                Flexible(child: SingleChildScrollView(child: Text(e.pesan))),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Tutup'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     } finally {
@@ -117,20 +127,31 @@ class _HalamanKrsState extends State<HalamanKrs> {
 
   Widget _baris(KelasTawaran k) {
     final alasan = _alasan(k);
-    final galat = Theme.of(context).colorScheme.error;
-    return CheckboxListTile(
-      value: _dipilih.contains(k.kelasId),
-      onChanged: alasan == null ? (v) => _ubah(k, v) : null,
-      controlAffinity: ListTileControlAffinity.leading,
-      isThreeLine: true,
-      title: Text('${k.nama} · Kelas ${k.kelas}'),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('${k.kode} · ${k.sks} SKS · ${k.jadwal} · ${k.ruang}'),
-          Text('${k.dosen} · Terisi ${k.terisi}/${k.kuota}'),
-          if (alasan != null) Text(alasan, style: TextStyle(color: galat)),
-        ],
+    final w = Theme.of(context).colorScheme;
+    final dipilih = _dipilih.contains(k.kelasId);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      color: dipilih ? w.primaryContainer : null,
+      child: CheckboxListTile(
+        value: dipilih,
+        onChanged: alasan == null ? (v) => _ubah(k, v) : null,
+        controlAffinity: ListTileControlAffinity.leading,
+        isThreeLine: true,
+        title: Text('${k.nama} · Kelas ${k.kelas}'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${k.kode} · ${k.sks} SKS · ${k.jadwal} · ${k.ruang}'),
+            Text('${k.dosen} · Terisi ${k.terisi}/${k.kuota}'),
+            if (alasan != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(alasan,
+                    style: TextStyle(
+                        color: w.error, fontWeight: FontWeight.w600)),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -138,62 +159,68 @@ class _HalamanKrsState extends State<HalamanKrs> {
   Widget _isi() {
     final data = _data;
     if (data == null) {
-      if (_memuat) return const Center(child: CircularProgressIndicator());
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, size: 48),
-              const SizedBox(height: 12),
-              Text(
-                _galat ?? 'Data tidak tersedia.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () {
-                  setState(() => _memuat = true);
-                  _muat();
-                },
-                child: const Text('Coba lagi'),
-              ),
-            ],
-          ),
-        ),
+      if (_memuat) return const StatusMemuat();
+      return StatusGalat(
+        pesan: _galat ?? 'Data tidak tersedia.',
+        onCoba: () {
+          setState(() => _memuat = true);
+          _muat();
+        },
       );
     }
     final total = _total(_terpilih);
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 16),
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'KRS ${data.tahun}',
-                style: Theme.of(context).textTheme.titleMedium,
+    final rasio = data.batasSks == 0
+        ? 0.0
+        : (total / data.batasSks).clamp(0, 1).toDouble();
+    final t = Theme.of(context);
+    return RefreshIndicator(
+      onRefresh: _muat,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('KRS ${data.tahun}', style: t.textTheme.titleMedium),
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                        value: rasio, minHeight: 10),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('$total dari ${data.batasSks} SKS',
+                      style: t.textTheme.bodyMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Kelas yang tidak bisa dipilih ditandai alasannya dengan warna merah.',
+                    style: t.textTheme.bodySmall
+                        ?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(value: total / data.batasSks),
-              const SizedBox(height: 4),
-              Text('$total dari ${data.batasSks} SKS'),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        if (data.kelas.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Belum ada kelas yang ditawarkan untuk kurikulum Anda.',
             ),
           ),
-        for (final k in data.kelas) _baris(k),
-      ],
+          const SizedBox(height: 12),
+          if (data.kelas.isEmpty)
+            const SizedBox(
+              height: 240,
+              child: StatusKosong(
+                ikon: Icons.event_busy,
+                judul: 'Belum ada kelas ditawarkan',
+                saran: 'Belum ada kelas untuk kurikulum Anda.',
+              ),
+            ),
+          for (final k in data.kelas) ...[
+            _baris(k),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
     );
   }
 

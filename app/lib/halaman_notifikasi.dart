@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
 import 'kelas.dart' show formatWaktu;
 import 'notifikasi.dart';
+import 'umum/status.dart';
 
 class HalamanNotifikasi extends StatefulWidget {
   const HalamanNotifikasi({super.key, required this.repo});
@@ -75,68 +76,73 @@ class _HalamanNotifikasiState extends State<HalamanNotifikasi> {
   Widget _badan() {
     final daftar = _daftar;
     if (daftar == null) {
-      if (_memuat) return const Center(child: CircularProgressIndicator());
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _galat ?? 'Data tidak tersedia.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () {
-                  setState(() => _memuat = true);
-                  _muat();
-                },
-                child: const Text('Coba lagi'),
-              ),
-            ],
-          ),
-        ),
+      if (_memuat) return const StatusMemuat();
+      return StatusGalat(
+        pesan: _galat ?? 'Data tidak tersedia.',
+        onCoba: () {
+          setState(() => _memuat = true);
+          _muat();
+        },
       );
     }
-    final primer = Theme.of(context).colorScheme.primary;
+    final w = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _muat,
       child: daftar.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: const [
-                Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('Belum ada notifikasi.'),
+                SizedBox(
+                  height: 360,
+                  child: StatusKosong(
+                    ikon: Icons.notifications_none,
+                    judul: 'Belum ada notifikasi',
+                    saran: 'Pengumuman dan tugas baru akan muncul di sini.',
+                  ),
                 ),
               ],
             )
           : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
               children: [
-                for (final n in daftar)
-                  ListTile(
-                    leading: Icon(
-                      n.jenis == 'tugas'
-                          ? Icons.assignment_outlined
-                          : Icons.campaign_outlined,
-                    ),
-                    title: Text(
-                      n.judul,
-                      style: TextStyle(
-                        fontWeight: n.dibaca
-                            ? FontWeight.normal
-                            : FontWeight.bold,
+                for (final n in daftar) ...[
+                  Card(
+                    // yang belum dibaca diberi warna latar
+                    color: n.dibaca ? null : w.primaryContainer,
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
                       ),
+                      leading: CircleAvatar(
+                        backgroundColor: w.secondaryContainer,
+                        child: Icon(
+                          n.jenis == 'tugas'
+                              ? Icons.assignment_outlined
+                              : Icons.campaign_outlined,
+                          color: w.onSecondaryContainer,
+                        ),
+                      ),
+                      title: Text(
+                        n.judul,
+                        style: TextStyle(
+                          fontWeight: n.dibaca
+                              ? FontWeight.normal
+                              : FontWeight.bold,
+                        ),
+                      ),
+                      subtitle: Text('${n.isi}\n${formatWaktu(n.dibuat)}'),
+                      isThreeLine: true,
+                      trailing: n.dibaca
+                          ? null
+                          : Icon(Icons.circle, size: 10, color: w.primary),
+                      onTap: () => _buka(n),
                     ),
-                    subtitle: Text('${n.isi}\n${formatWaktu(n.dibuat)}'),
-                    isThreeLine: true,
-                    trailing: n.dibaca
-                        ? null
-                        : Icon(Icons.circle, size: 10, color: primer),
-                    onTap: () => _buka(n),
                   ),
+                  const SizedBox(height: 8),
+                ],
               ],
             ),
     );
