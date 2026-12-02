@@ -1,4 +1,5 @@
 import 'api_client.dart';
+import 'dart:typed_data';
 
 String _hhmm(String s) => s.substring(0, 5);
 
@@ -183,4 +184,12 @@ class HariIniRepository {
 
   Future<HariIni> ambil() async =>
       HariIni.dariJson(await _api.kirim('GET', 'hari_ini.php'));
+  /// null bila belum ada foto atau gagal dimuat.
+  Future<Uint8List?> foto() async {
+    try {
+      return Uint8List.fromList(await _api.unduh('foto_profil.php', {}));
+    } on ApiGagal {
+      return null;
+    }
+  }
 }

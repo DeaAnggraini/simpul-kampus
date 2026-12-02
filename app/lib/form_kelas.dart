@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-
 import 'kelas.dart';
-import 'umum/komponen.dart';
+import 'materi.dart' show BerkasPilihan, pilihDokumen;
 
 /// Lembar bawah berisi satu kolom teks. Mengembalikan teks, atau null bila ditutup.
 Future<String?> tampilkanFormTeks(
@@ -96,7 +95,12 @@ class _FormTeksState extends State<_FormTeks> {
   }
 }
 
-typedef DataTugas = ({String judul, String deskripsi, String tenggat});
+typedef DataTugas = ({
+  String judul,
+  String deskripsi,
+  String tenggat,
+  BerkasPilihan? lampiran,
+});
 
 Future<DataTugas?> tampilkanFormTugas(BuildContext context) {
   return showModalBottomSheet<DataTugas>(
@@ -117,6 +121,7 @@ class _FormTugasState extends State<_FormTugas> {
   final _judul = TextEditingController();
   final _deskripsi = TextEditingController();
   DateTime? _tenggat;
+  BerkasPilihan? _lampiran;
   String? _galat;
 
   @override
@@ -140,9 +145,21 @@ class _FormTugasState extends State<_FormTugas> {
       initialTime: const TimeOfDay(hour: 23, minute: 59),
     );
     if (jam == null || !mounted) return;
+    setState(
+      () => _tenggat = DateTime(tgl.year, tgl.month, tgl.day, jam.hour, jam.minute),
+    );
+  }
+
+  Future<void> _pilihBerkas() async {
+    final f = await pilihDokumen();
+    if (f == null || !mounted) return;
+    if (f.bytes.length > 5 * 1024 * 1024) {
+      setState(() => _galat = 'Ukuran berkas maksimal 5 MB');
+      return;
+    }
     setState(() {
+      _lampiran = f;
       _galat = null;
-      _tenggat = DateTime(tgl.year, tgl.month, tgl.day, jam.hour, jam.minute);
     });
   }
 
@@ -161,6 +178,7 @@ class _FormTugasState extends State<_FormTugas> {
       judul: judul,
       deskripsi: _deskripsi.text.trim(),
       tenggat: keFormatServer(tenggat),
+      lampiran: _lampiran,
     ));
   }
 
@@ -179,12 +197,14 @@ class _FormTugasState extends State<_FormTugas> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Tugas baru', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           TextField(
             controller: _judul,
             maxLength: 150,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'Judul'),
+            decoration: const InputDecoration(
+              labelText: 'Judul',
+              border: OutlineInputBorder(),
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -194,13 +214,11 @@ class _FormTugasState extends State<_FormTugas> {
             maxLength: 2000,
             decoration: const InputDecoration(
               labelText: 'Deskripsi (opsional)',
+              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-            ),
             onPressed: _pilihTenggat,
             icon: const Icon(Icons.event),
             label: Text(
@@ -209,11 +227,25 @@ class _FormTugasState extends State<_FormTugas> {
                   : 'Tenggat ${formatWaktu(keFormatServer(t))}',
             ),
           ),
-          if (_galat != null) ...[
-            const SizedBox(height: 12),
-            PitaPeringatan(_galat!),
-          ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _pilihBerkas,
+            icon: const Icon(Icons.attach_file),
+            label: Text(
+              _lampiran?.name ?? 'Lampirkan berkas (opsional)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (_galat != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                _galat!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          const SizedBox(height: 12),
           FilledButton(onPressed: _kirim, child: const Text('Buat tugas')),
         ],
       ),

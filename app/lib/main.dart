@@ -4,6 +4,7 @@ import 'api_client.dart';
 import 'auth_service.dart';
 import 'router.dart';
 import 'tema/tema.dart';
+import 'umum/gerak.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +30,7 @@ class SimpulApp extends StatelessWidget {
       supportedLocales: const [Locale('id'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: router,
+      scrollBehavior: const GulirHalus(),
     );
   }
 }

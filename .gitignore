@@ -5,3 +5,7 @@ app/.dart_tool/
 key.properties
 *.jks
 app/coverage/
+api/uploads/foto/
+api/uploads/materi/
+api/uploads/tugas/
+api/uploads/lampiran/

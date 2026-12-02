@@ -14,17 +14,25 @@ $q->execute([$kelas['id']]);
 $pengumuman = $q->fetchAll();
 
 // Tugas yang belum lewat tampil lebih dulu. "lewat" dihitung oleh MySQL, bukan ponsel.
+$idMhs = $saya['peran'] === 'mahasiswa' ? $saya['id'] : 0;
 $q = $pdo->prepare(
     'SELECT t.id, t.judul, t.deskripsi, t.tenggat, (t.tenggat < NOW()) AS lewat,
-            s.jawaban, s.dikirim,
-            (SELECT COUNT(*) FROM pengumpulan x WHERE x.tugas_id = t.id) AS jumlah_terkirim
+         s.jawaban, s.dikirim, b.nama_asli AS berkas_nama, l.nama_asli AS lampiran_nama,            (SELECT COUNT(*) FROM pengumpulan x WHERE x.tugas_id = t.id)
+            + (SELECT COUNT(*) FROM pengumpulan_berkas y
+               WHERE y.tugas_id = t.id
+                 AND NOT EXISTS (SELECT 1 FROM pengumpulan z
+                                 WHERE z.tugas_id = y.tugas_id AND z.mahasiswa_id = y.mahasiswa_id)
+              ) AS jumlah_terkirim
      FROM tugas t
      LEFT JOIN pengumpulan s ON s.tugas_id = t.id AND s.mahasiswa_id = ?
+     LEFT JOIN pengumpulan_berkas b ON b.tugas_id = t.id AND b.mahasiswa_id = ?
+     LEFT JOIN tugas_lampiran l ON l.tugas_id = t.id
      WHERE t.kelas_id = ?
      ORDER BY (t.tenggat < NOW()), t.tenggat'
 );
-$q->execute([$saya['peran'] === 'mahasiswa' ? $saya['id'] : 0, $kelas['id']]);
+$q->execute([$idMhs, $idMhs, $kelas['id']]);
 $tugas = $q->fetchAll();
+
 foreach ($tugas as &$t) {
     $t['lewat'] = (bool) $t['lewat'];
     $t['jumlah_terkirim'] = (int) $t['jumlah_terkirim'];

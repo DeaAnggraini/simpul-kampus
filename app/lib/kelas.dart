@@ -71,11 +71,13 @@ class Tugas {
     required this.lewat,
     required this.jumlahTerkirim,
     this.deskripsi,
+    this.berkasNama,
+    this.lampiranNama,
     this.jawaban,
   });
   final int id, jumlahTerkirim;
   final String judul, tenggat;
-  final String? deskripsi, jawaban;
+  final String? deskripsi, jawaban, berkasNama, lampiranNama;
   final bool lewat;
 
   bool get terkirim => jawaban != null;
@@ -87,6 +89,8 @@ class Tugas {
     lewat: j['lewat'] == true,
     jumlahTerkirim: keInt(j['jumlah_terkirim']),
     deskripsi: j['deskripsi'] as String?,
+    berkasNama: j['berkas_nama'] as String?,
+    lampiranNama: j['lampiran_nama'] as String?,
     jawaban: j['jawaban'] as String?,
   );
 }

@@ -1,4 +1,5 @@
 import 'api_client.dart';
+import 'api_config.dart';
 
 class ProfilLengkap {
   const ProfilLengkap({
@@ -10,10 +11,13 @@ class ProfilLengkap {
     required this.kurikulum,
     required this.angkatan,
     this.dosenPa,
+    this.noHp,
+    this.alamat,
+    this.foto,
   });
   final String nim, nama, email, prodi, fakultas, kurikulum;
   final int angkatan;
-  final String? dosenPa;
+  final String? dosenPa, noHp, alamat, foto;
 
   factory ProfilLengkap.dariJson(Map<String, dynamic> j) => ProfilLengkap(
     nim: j['nim'] as String,
@@ -24,6 +28,9 @@ class ProfilLengkap {
     kurikulum: j['kurikulum'] as String,
     angkatan: keInt(j['angkatan']),
     dosenPa: j['dosen_pa'] as String?,
+    noHp: j['no_hp'] as String?,
+    alamat: j['alamat'] as String?,
+    foto: j['foto'] as String?,
   );
 }
 
@@ -104,4 +111,21 @@ class AkademikRepository {
 
   Future<Khs> ambilKhs() async =>
       Khs.dariJson(await _api.kirim('GET', 'khs.php'));
+  
+    Future<void> ubahProfil({
+    required String nama,
+    String? noHp,
+    String? alamat,
+  }) => _api.kirim(
+    'POST',
+    'profil.php',
+    body: {'nama': nama, 'no_hp': noHp, 'alamat': alamat},
+  );
+
+  Future<void> unggahFoto(String path) =>
+      _api.unggah('foto_profil.php', 'foto', path);
+
+  /// Foto dilindungi token, jadi Image.network butuh header ini.
+  String get urlFoto => '$baseUrl/foto_profil.php';
+  Map<String, String> get headerFoto => {'Authorization': 'Bearer ${_api.token}'};
 }

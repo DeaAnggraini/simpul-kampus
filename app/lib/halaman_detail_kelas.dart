@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api_client.dart';
 import 'form_kelas.dart';
 import 'kelas.dart';
+import 'materi.dart';
+import 'halaman_pengumpulan.dart';
 import 'umum/status.dart';
 
 class HalamanDetailKelas extends StatefulWidget {
@@ -11,9 +13,11 @@ class HalamanDetailKelas extends StatefulWidget {
     super.key,
     required this.repo,
     required this.kelasId,
+    this.materiRepo,
   });
   final KelasRepository repo;
   final int kelasId;
+  final MateriRepository? materiRepo;
   @override
   State<HalamanDetailKelas> createState() => _HalamanDetailKelasState();
 }
@@ -24,11 +28,12 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
   DetailKelas? _data;
   String? _galat;
   bool _memuat = true;
+  int? _sedangUnggah;
 
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 3, vsync: this);
+    _tab = TabController(length: 4, vsync: this);
     _tab.addListener(() {
       if (!_tab.indexIsChanging) {
         setState(() {}); // ganti tombol tambah sesuai tab
@@ -89,15 +94,30 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
   Future<void> _tambahTugas() async {
     final data = await tampilkanFormTugas(context);
     if (data == null || !mounted) return;
-    await _jalankan(
-      () => widget.repo.buatTugas(
+    try {
+      await widget.repo.buatTugas(
         widget.kelasId,
         judul: data.judul,
         deskripsi: data.deskripsi,
         tenggat: data.tenggat,
-      ),
-      'Tugas dibuat.',
-    );
+      );
+      await _muat();
+      final repo = widget.materiRepo;
+      if (data.lampiran != null && repo != null) {
+        // Server tidak mengirim id tugas baru, jadi ambil id terbesar dengan judul yang sama
+        final cocok = (_data?.tugas ?? []).where((x) => x.judul == data.judul);
+        if (cocok.isNotEmpty) {
+          final id = cocok.map((x) => x.id).reduce((a, b) => a > b ? a : b);
+          await repo.unggahLampiran(id, data.lampiran!);
+          await _muat();
+        }
+      }
+      _info(data.lampiran == null ? 'Tugas dibuat.' : 'Tugas dan lampiran terkirim.');
+    } on ApiGagal catch (e) {
+      _info(e.pesan);
+    } catch (_) {
+      _info('Lampiran gagal diunggah. Anda bisa melampirkannya lagi dari kartu tugas.');
+    }
   }
 
   Future<void> _kumpul(Tugas t) async {
@@ -118,6 +138,66 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
       () => widget.repo.kumpul(t.id, jawaban),
       'Tugas terkumpul.',
     );
+  }
+
+  Future<void> _lampirkan(Tugas t) async {
+    final repo = widget.materiRepo;
+    if (repo == null) {
+      _info('Fitur berkas tidak tersedia.');
+      return;
+    }
+    final f = await pilihDokumen();
+    if (f == null || !mounted) return;
+    setState(() => _sedangUnggah = t.id);
+    try {
+      await repo.unggahTugas(t.id, f);
+      _info('Berkas "${f.name}" berhasil diunggah.');
+      await _muat();
+    } on ApiGagal catch (e) {
+      _info(e.pesan);
+    } catch (_) {
+      _info('Berkas tidak dapat dibaca atau diunggah.');
+    } finally {
+      if (mounted) setState(() => _sedangUnggah = null);
+    }
+  }
+  
+  Future<void> _lampirkanSoal(Tugas t) async {
+    final repo = widget.materiRepo;
+    if (repo == null) return;
+    final f = await pilihDokumen();
+    if (f == null || !mounted) return;
+    try {
+      await repo.unggahLampiran(t.id, f);
+      _info('Lampiran terkirim.');
+      await _muat();
+    } on ApiGagal catch (e) {
+      _info(e.pesan);
+    } catch (_) {
+      _info('Berkas tidak dapat dibaca atau diunggah.');
+    }
+  }
+
+  Future<void> _bukaLampiran(Tugas t) async {
+    final repo = widget.materiRepo;
+    if (repo == null) return;
+    try {
+      final bytes = await repo.unduhLampiran(t.id);
+      final ok = await bukaBerkas(t.lampiranNama ?? 'lampiran', bytes);
+      if (!ok) _info('Tidak ada aplikasi untuk membuka berkas ini.');
+    } on ApiGagal catch (e) {
+      _info(e.pesan);
+    } catch (_) {
+      _info('Berkas tidak dapat dibuka.');
+    }
+  }  
+
+  void _lihatPengumpulan(Tugas t) {
+    final repo = widget.materiRepo;
+    if (repo == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => HalamanPengumpulan(repo: repo, tugasId: t.id, judul: t.judul),
+    ));
   }
 
   Future<void> _gabung(String url) async {
@@ -214,7 +294,7 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
   Widget _lencana(Tugas t, bool dosen) {
     final w = Theme.of(context).colorScheme;
     if (dosen) return Text('${t.jumlahTerkirim} terkumpul');
-    if (t.terkirim) {
+    if (t.terkirim || t.berkasNama != null) {
       return const Chip(
         avatar: Icon(Icons.check, size: 16),
         label: Text('Terkumpul'),
@@ -239,17 +319,100 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
                 children: [
                   for (final t in d.tugas) ...[
                     Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
-                        isThreeLine: (t.deskripsi ?? '').isNotEmpty,
-                        title: Text(t.judul),
-                        subtitle: Text(
-                          'Tenggat ${formatWaktu(t.tenggat)}'
-                          '${(t.deskripsi ?? '').isEmpty ? '' : '\n${t.deskripsi}'}',
-                        ),
-                        trailing: _lencana(t, d.bolehTulis),
-                        onTap: d.bolehTulis ? null : () => _kumpul(t),
+                      child: Column(
+                        children: [
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
+                            isThreeLine: (t.deskripsi ?? '').isNotEmpty,
+                            title: Text(t.judul),
+                            subtitle: Text(
+                              'Tenggat ${formatWaktu(t.tenggat)}'
+                              '${(t.deskripsi ?? '').isEmpty ? '' : '\n${t.deskripsi}'}',
+                            ),
+                            trailing: _lencana(t, d.bolehTulis),
+                            onTap: d.bolehTulis
+                                ? () => _lihatPengumpulan(t)
+                                : () => _kumpul(t),
+                          ),
+                          if (!d.bolehTulis)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (t.berkasNama != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Row(children: [
+                                        const Icon(Icons.check_circle,
+                                            size: 18, color: Colors.green),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Berkas terkirim: ${t.berkasNama}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ]),
+                                    ),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: OutlinedButton.icon(
+                                      onPressed: (t.lewat || _sedangUnggah != null)
+                                          ? null
+                                          : () => _lampirkan(t),
+                                      icon: _sedangUnggah == t.id
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2),
+                                            )
+                                          : const Icon(Icons.upload_file),
+                                      label: Text(t.lewat
+                                          ? 'Tenggat sudah lewat'
+                                          : _sedangUnggah == t.id
+                                              ? 'Mengunggah...'
+                                              : t.berkasNama != null
+                                                  ? 'Ganti berkas'
+                                                  : 'Unggah berkas (PDF/Word)'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (t.lampiranNama != null)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                      alignment: Alignment.centerLeft),
+                                  onPressed: () => _bukaLampiran(t),
+                                  icon: const Icon(Icons.attach_file),
+                                  label: Text('Lampiran: ${t.lampiranNama}',
+                                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ),
+                              ),
+                            ),
+                          if (d.bolehTulis)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _lampirkanSoal(t),
+                                  icon: const Icon(Icons.upload_file),
+                                  label: Text(t.lampiranNama == null
+                                      ? 'Lampirkan berkas'
+                                      : 'Ganti lampiran'),
+                                ),
+                              ),
+                            ),                            
+                        ],
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -296,7 +459,18 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
         Expanded(
           child: TabBarView(
             controller: _tab,
-            children: [_tabPengumuman(d), _tabTugas(d), _tabAnggota(d)],
+            children: [
+              _tabPengumuman(d),
+              _tabTugas(d),
+              _tabAnggota(d),
+              widget.materiRepo == null
+                  ? const Center(child: Text('Materi tidak tersedia.'))
+                  : TabMateri(
+                      repo: widget.materiRepo!,
+                      kelasId: widget.kelasId,
+                      bolehTulis: d.bolehTulis,
+                    ),
+            ],
           ),
         ),
       ],
@@ -311,15 +485,21 @@ class _HalamanDetailKelasState extends State<HalamanDetailKelas>
         title: Text(_data?.namaMk ?? 'Kelas'),
         bottom: TabBar(
           controller: _tab,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: Colors.white,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(text: 'Pengumuman'),
             Tab(text: 'Tugas'),
             Tab(text: 'Anggota'),
+            Tab(text: 'Materi'),
           ],
         ),
       ),
       body: _isi(),
-      floatingActionButton: (bolehTulis && _tab.index != 2)
+      floatingActionButton: (bolehTulis && _tab.index < 2)
           ? FloatingActionButton.extended(
               onPressed: _tab.index == 0 ? _tambahPengumuman : _tambahTugas,
               icon: const Icon(Icons.add),

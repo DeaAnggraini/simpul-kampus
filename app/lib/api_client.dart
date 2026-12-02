@@ -25,22 +25,68 @@ class ApiClient {
     String jalur, {
     Map<String, dynamic>? body,
     Map<String, String>? query,
-  }) async {
+  }) {
     final uri = Uri.parse('$baseUrl/$jalur').replace(queryParameters: query);
     final req = http.Request(metode, uri)
-      ..headers['Accept'] = 'application/json'
       ..headers['Content-Type'] = 'application/json';
-    if (token != null) req.headers['Authorization'] = 'Bearer $token';
     if (body != null) req.body = jsonEncode(body);
+    return _jalankan(req, jalur, const Duration(seconds: 10));
+  }
+
+  /// Unggah satu berkas (multipart). Field PHP: $_FILES[field], teks tambahan: $_POST.
+  Future<Map<String, dynamic>> unggah(
+    String jalur,
+    String field,
+    String pathBerkas, {
+    Map<String, String> fields = const {},
+  }) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/$jalur'))
+      ..fields.addAll(fields)
+      ..files.add(await http.MultipartFile.fromPath(field, pathBerkas));
+    return _jalankan(req, jalur, const Duration(seconds: 30));
+  }
+
+  /// Unduh berkas mentah dengan token.
+  Future<List<int>> unduh(String jalur, Map<String, String> query) async {
+    final req = http.Request(
+      'GET',
+      Uri.parse('$baseUrl/$jalur').replace(queryParameters: query),
+    );
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    try {
+      final res = await http.Response.fromStream(
+        await _client.send(req).timeout(const Duration(seconds: 60)),
+      );
+      if (res.statusCode >= 400) {
+        String? pesan;
+        try {
+          pesan = (jsonDecode(res.body) as Map<String, dynamic>)['pesan'] as String?;
+        } on Exception {
+          pesan = null;
+        }
+        throw ApiGagal(pesan ?? 'Berkas tidak dapat diunduh.', status: res.statusCode);
+      }
+      return res.bodyBytes;
+    } on ApiGagal {
+      rethrow;
+    } on Exception {
+      throw ApiGagal('Berkas tidak dapat diunduh. Periksa koneksi internet Anda.');
+    }
+  }
+
+  Future<Map<String, dynamic>> _jalankan(
+    http.BaseRequest req,
+    String jalur,
+    Duration batas,
+  ) async {
+    req.headers['Accept'] = 'application/json';
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
 
     final http.Response res;
     try {
-      final stream = await _client
-          .send(req)
-          .timeout(const Duration(seconds: 10));
+      final stream = await _client.send(req).timeout(batas);
       res = await http.Response.fromStream(stream);
     } on Exception {
-      // Pesan lama (pengembang): 'Server tidak dapat dihubungi. Periksa XAMPP dan alamat API.'
       throw ApiGagal(
         'Server tidak dapat dihubungi. Periksa koneksi internet Anda lalu coba lagi.',
       );
@@ -52,7 +98,6 @@ class ApiClient {
           ? {}
           : jsonDecode(res.body) as Map<String, dynamic>;
     } on FormatException {
-      // Pesan lama (pengembang): 'Jawaban server bukan JSON. Periksa kode PHP.'
       throw ApiGagal(
         'Terjadi gangguan pada server. Coba lagi beberapa saat.',
         status: res.statusCode,

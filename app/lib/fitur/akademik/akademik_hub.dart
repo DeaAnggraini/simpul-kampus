@@ -23,6 +23,18 @@ class AkademikHub extends StatelessWidget {
         'SKS terkumpul dan mata kuliah wajib', '/akademik/kelulusan'),
     _MenuAkademik(Icons.calculate_outlined, 'Simulasi IP Target',
         'Hitung IPS yang dibutuhkan', '/akademik/simulasi'),
+    _MenuAkademik(Icons.print_outlined, 'KRS & KHS per semester',
+        'Lihat per semester dan cetak PDF', '/akademik/cetak'),
+    _MenuAkademik(Icons.account_tree_outlined, 'Mata kuliah kurikulum',
+        'Daftar mata kuliah dan statusnya', '/akademik/kurikulum'),
+    _MenuAkademik(Icons.calendar_month_outlined, 'Kalender akademik',
+        'Jadwal kuliah, ujian, KRS, dan libur', '/akademik/kalender'),
+    _MenuAkademik(Icons.menu_book, 'Skripsi',
+        'Ajukan pembimbing dan catat bimbingan', '/akademik/skripsi'),
+    _MenuAkademik(Icons.description_outlined, 'Surat keterangan aktif',
+        'Terbitkan dan cetak surat', '/akademik/surat'),
+    _MenuAkademik(Icons.school_outlined, 'Pendaftaran wisuda',
+        'Cek syarat dan daftar', '/akademik/wisuda'),  
   ];
 
   @override

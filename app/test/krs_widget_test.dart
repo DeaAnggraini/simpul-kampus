@@ -39,7 +39,7 @@ void main() {
     },
   );
 
-  testWidgets('penolakan dari server tampil di dialog', (tester) async {
+  testWidgets('penolakan dari server tampil di lembar bawah', (tester) async {
     final api = apiPalsu(
       (req) async => req.method == 'GET'
           ? jsonRes(krsPalsu())

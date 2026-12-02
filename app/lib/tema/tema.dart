@@ -1,39 +1,67 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
-class Jarak {
-  static const xs = 4.0, s = 8.0, m = 16.0, l = 24.0, xl = 32.0; // kelipatan 4/8
-}
+import '../umum/warna.dart';
 
 ThemeData buatTema(Brightness b) {
-  final skema = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF00796B), // teal Anda dari Fase 6
-    brightness: b,
-  );
+  final gelap = b == Brightness.dark;
+  final skema = ColorScheme.fromSeed(seedColor: Palet.biruTua, brightness: b);
+  final kartu = gelap ? const Color(0xFF172231) : Colors.white;
+  final bar = gelap ? const Color(0xFF0B4F8A) : Palet.biruTua;
+
+  WidgetStateProperty<T> navGaya<T>(T Function(bool terpilih) f) =>
+      WidgetStateProperty.resolveWith((s) => f(s.contains(WidgetState.selected)));
+
   return ThemeData(
     useMaterial3: true,
     colorScheme: skema,
-    scaffoldBackgroundColor: skema.surface,
-    cardTheme: CardThemeData(
+    scaffoldBackgroundColor:
+        gelap ? const Color(0xFF0E1621) : const Color(0xFFEAF2FF),
+    appBarTheme: AppBarTheme(
+      backgroundColor: bar,
+      foregroundColor: Colors.white,
+      centerTitle: true,
       elevation: 0,
-      color: skema.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      margin: EdgeInsets.zero,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+      titleTextStyle: const TextStyle(
+          fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
-      ),
+    cardTheme: CardThemeData(
+      color: kartu,
+      elevation: 3,
+      shadowColor: Palet.biruTua.withValues(alpha: 0.25),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(52), // target sentuh besar
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(64, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),
-    navigationBarTheme: const NavigationBarThemeData(
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: kartu,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: skema.outlineVariant),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: skema.primary, width: 2),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: bar,
+      indicatorColor: Colors.white.withValues(alpha: 0.22),
+      iconTheme: navGaya((t) =>
+          IconThemeData(color: Colors.white.withValues(alpha: t ? 1 : 0.7))),
+      labelTextStyle: navGaya((t) => TextStyle(
+            fontSize: 12,
+            fontWeight: t ? FontWeight.w600 : FontWeight.w400,
+            color: Colors.white.withValues(alpha: t ? 1 : 0.7),
+          )),
     ),
   );
 }

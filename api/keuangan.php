@@ -27,4 +27,9 @@ foreach ($q->fetchAll() as $t) {
         $total += $t['nominal'];
     }
 }
-kirim(200, ['belum' => $belum, 'lunas' => array_reverse($lunas), 'total_belum' => $total]);
+$q = db()->prepare('SELECT nomor_induk FROM pengguna WHERE id = ?');
+$q->execute([(int) $saya['id']]);
+kirim(200, [
+    'belum' => $belum, 'lunas' => array_reverse($lunas), 'total_belum' => $total,
+    'nama' => $saya['nama'], 'nim' => $q->fetchColumn(),
+]);

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'gerak.dart';
 
 /// Kartu satu baris: judul, keterangan kecil, elemen kanan opsional.
 class KartuBaris extends StatelessWidget {
@@ -15,14 +16,16 @@ class KartuBaris extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-        child: ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          title: Text(judul),
-          subtitle: sub == null ? null : Text(sub!),
-          trailing: trailing,
-          onTap: onTap,
+  Widget build(BuildContext context) => KartuGerak(
+        child: Card(
+          child: ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            title: Text(judul),
+            subtitle: sub == null ? null : Text(sub!),
+            trailing: trailing,
+            onTap: onTap,
+          ),
         ),
       );
 }
@@ -124,11 +127,17 @@ class PitaPeringatan extends StatelessWidget {
 
 /// Aksi cepat: ikon bulat + label. Pakai 4 buah dalam satu Row.
 class AksiCepat extends StatelessWidget {
-  const AksiCepat(
-      {super.key, required this.ikon, required this.label, required this.onTap});
+  const AksiCepat({
+    super.key,
+    required this.ikon,
+    required this.label,
+    required this.onTap,
+    this.warna,
+  });
   final IconData ikon;
   final String label;
   final VoidCallback onTap;
+  final Color? warna;
 
   @override
   Widget build(BuildContext context) {
@@ -142,8 +151,8 @@ class AksiCepat extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 26,
-              backgroundColor: w.secondaryContainer,
-              child: Icon(ikon, color: w.onSecondaryContainer),
+              backgroundColor: warna?.withValues(alpha: 0.16) ?? w.secondaryContainer,
+              child: Icon(ikon, color: warna ?? w.onSecondaryContainer),
             ),
             const SizedBox(height: 6),
             Text(label,
@@ -181,5 +190,76 @@ class BatangIp extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
+      );
+}
+
+/// Lingkaran foto; bila tidak ada foto, tampil inisial nama.
+class AvatarProfil extends StatelessWidget {
+  const AvatarProfil({super.key, required this.nama, this.foto, this.radius = 28});
+  final String nama;
+  final ImageProvider? foto;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = Theme.of(context).colorScheme;
+    final kata = nama.trim().split(RegExp(r'\s+')).where((k) => k.isNotEmpty);
+    final inisial = kata.take(2).map((k) => k[0].toUpperCase()).join();
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: w.primary,
+      foregroundColor: w.onPrimary,
+      backgroundImage: foto,
+      // Bila gambar gagal dimuat, inisial tetap tampil di bawahnya.
+      onBackgroundImageError: foto == null ? null : (_, _) {},
+      child: Text(inisial.isEmpty ? '?' : inisial,
+          style: TextStyle(fontSize: radius * 0.7, fontWeight: FontWeight.bold)),
+    );
+  }
+}
+
+/// Satu kartu berisi banyak baris dengan garis pemisah (lebih rapi daripada kartu bertumpuk).
+class KartuDaftar extends StatelessWidget {
+  const KartuDaftar({super.key, required this.anak, this.kosong});
+  final List<Widget> anak;
+  final String? kosong;
+
+  @override
+  Widget build(BuildContext context) => KartuGerak(
+        child: Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: anak.isEmpty
+              ? ListTile(title: Text(kosong ?? '-'))
+              : Column(children: [
+                  for (var i = 0; i < anak.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                    anak[i],
+                  ],
+                ]),
+        ),
+      );
+}
+
+/// Judul bagian + tautan "Lihat semua" opsional.
+class JudulBagian extends StatelessWidget {
+  const JudulBagian(this.judul, {super.key, this.aksi, this.onAksi});
+  final String judul;
+  final String? aksi;
+  final VoidCallback? onAksi;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 24, 0, 8),
+        child: Row(children: [
+          Expanded(
+              child: JudulKata(judul,
+                  gaya: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600))),
+          if (aksi != null) TextButton(onPressed: onAksi, child: Text(aksi!)),
+        ]),
       );
 }

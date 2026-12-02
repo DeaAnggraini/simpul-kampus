@@ -33,9 +33,12 @@ class Keuangan {
     required this.belum,
     required this.lunas,
     required this.totalBelum,
+    this.nama,
+    this.nim,
   });
   final List<Tagihan> belum, lunas;
   final int totalBelum;
+  final String? nama, nim; // untuk kuitansi; boleh kosong
 
   factory Keuangan.dariJson(Map<String, dynamic> j) => Keuangan(
     belum: [
@@ -47,6 +50,8 @@ class Keuangan {
         Tagihan.dariJson(x as Map<String, dynamic>),
     ],
     totalBelum: keInt(j['total_belum']),
+    nama: j['nama'] as String?,
+    nim: j['nim']?.toString(),
   );
 }
 
@@ -56,4 +61,7 @@ class KeuanganRepository {
 
   Future<Keuangan> ambil() async =>
       Keuangan.dariJson(await _api.kirim('GET', 'keuangan.php'));
+
+  Future<void> bayar(int tagihanId) =>
+      _api.kirim('POST', 'bayar.php', body: {'tagihan_id': tagihanId});
 }

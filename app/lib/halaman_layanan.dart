@@ -2,8 +2,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class HalamanLayanan extends StatelessWidget {
-  const HalamanLayanan({super.key, this.mahasiswa = true});
+  const HalamanLayanan({super.key, this.mahasiswa = true, this.peran = 'mahasiswa'});
   final bool mahasiswa;
+  final String peran;
 
   Widget _menu(
     BuildContext context,
@@ -39,8 +40,11 @@ class HalamanLayanan extends StatelessWidget {
         _menu(context, Icons.qr_code_2, 'Kartu Anggota',
             'Kode QR perpustakaan', '/layanan/kartu'),
       ],
-      _menu(context, Icons.newspaper_outlined, 'Berita Kampus',
-          'Informasi dan pengumuman kampus', '/layanan/berita'),
+          if (peran == 'admin')
+            _menu(context, Icons.verified_outlined, 'Validasi Wisuda',
+                'Pendaftaran wisuda mahasiswa', '/layanan/wisuda-admin'),
+            _menu(context, Icons.newspaper_outlined, 'Berita Kampus',
+                'Informasi dan pengumuman kampus', '/layanan/berita'),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('Layanan')),
